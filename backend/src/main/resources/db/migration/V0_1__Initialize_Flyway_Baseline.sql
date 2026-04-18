@@ -1,0 +1,2 @@
+-- Baseline migration: This marks the current schema as baseline for Flyway
+-- This prevents Flyway from trying to apply old migrations

@@ -1,0 +1,196 @@
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  ArrowLeftIcon,
+  TrashIcon,
+  UserGroupIcon,
+  PencilSquareIcon,
+} from '@heroicons/react/24/outline';
+import apiClient from '../services/apiClient';
+import whiteboardService from '../services/whiteboardService';
+import WhiteboardCanvas from '../components/whiteboard/WhiteboardCanvas';
+
+export default function WhiteboardPage({ isTeacher = false }) {
+  const navigate = useNavigate();
+  const [groups, setGroups] = useState([]);
+  const [selectedGroupId, setSelectedGroupId] = useState(null);
+  const [whiteboard, setWhiteboard] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [connecting, setConnecting] = useState(false);
+  const socketRef = useRef(null);
+  const contentRef = useRef(null);
+
+  const loadGroups = useCallback(async () => {
+    setError('');
+    try {
+      const endpoint = isTeacher ? '/teacher/groups' : '/student/groups';
+      const response = await apiClient.get(endpoint);
+      setGroups(response.data);
+      if (response.data.length > 0 && !selectedGroupId) setSelectedGroupId(response.data[0].id);
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Failed to load groups');
+    }
+  }, [selectedGroupId, isTeacher]);
+
+  useEffect(() => {
+    loadGroups();
+  }, [isTeacher]);
+
+  useEffect(() => {
+    if (!selectedGroupId) {
+      setWhiteboard(null);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    whiteboardService
+      .getWhiteboard(selectedGroupId)
+      .then((data) => {
+        if (!cancelled) {
+          setWhiteboard(data);
+          contentRef.current = data.content;
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.response?.data?.message || err.message || 'Failed to load whiteboard');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [selectedGroupId]);
+
+  useEffect(() => {
+    if (!selectedGroupId) return;
+    setConnecting(true);
+    const { send, disconnect } = whiteboardService.connectSocket(selectedGroupId, (msg) => {
+      if (msg.type === 'content' && msg.content !== undefined) {
+        contentRef.current = msg.content;
+        setWhiteboard((prev) => (prev ? { ...prev, content: msg.content } : null));
+      }
+      if (msg.type === 'permission' && msg.allowStudentEdit !== undefined) {
+        setWhiteboard((prev) => (prev ? { ...prev, allowStudentEdit: msg.allowStudentEdit } : null));
+      }
+    });
+    socketRef.current = { send, disconnect };
+    setConnecting(false);
+    return () => disconnect();
+  }, [selectedGroupId]);
+
+  const handleContentChange = useCallback(
+    (newContent) => {
+      if (!socketRef.current || !whiteboard?.canEdit) return;
+      contentRef.current = newContent;
+      socketRef.current.send('content', { content: newContent });
+    },
+    [whiteboard?.canEdit]
+  );
+
+  const handleClear = () => {
+    if (!whiteboard?.canEdit || !window.confirm('Clear the entire whiteboard?')) return;
+    socketRef.current?.send('clear');
+  };
+
+  const handlePermissionChange = async (allow) => {
+    if (!isTeacher || !selectedGroupId) return;
+    setError('');
+    try {
+      await whiteboardService.setAllowStudentEdit(selectedGroupId, allow);
+      socketRef.current?.send('permission', { allowStudentEdit: allow });
+      setWhiteboard((prev) => (prev ? { ...prev, allowStudentEdit: allow } : null));
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Failed to update permission');
+    }
+  };
+
+  const backPath = isTeacher ? '/teacher' : '/dashboard';
+
+  return (
+    <div className="min-h-screen bg-gray-50 p-4 md:p-6">
+      <div className="max-w-5xl mx-auto">
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate(backPath)}
+              className="p-2 rounded-lg hover:bg-gray-200"
+            >
+              <ArrowLeftIcon className="h-5 w-5" />
+            </button>
+            <h1 className="text-xl font-bold text-gray-900">Whiteboard</h1>
+          </div>
+          <div className="flex items-center gap-3 flex-wrap">
+            <select
+              value={selectedGroupId || ''}
+              onChange={(e) => setSelectedGroupId(e.target.value ? Number(e.target.value) : null)}
+              className="border border-gray-300 rounded-lg px-3 py-2 text-sm"
+            >
+              <option value="">Select group</option>
+              {groups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+            {whiteboard?.canEdit && (
+              <button
+                type="button"
+                onClick={handleClear}
+                className="flex items-center gap-2 px-3 py-2 bg-red-50 text-red-700 rounded-lg hover:bg-red-100 text-sm"
+              >
+                <TrashIcon className="h-4 w-4" />
+                Clear
+              </button>
+            )}
+            {isTeacher && whiteboard && (
+              <label className="flex items-center gap-2 px-3 py-2 bg-gray-100 rounded-lg text-sm cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={whiteboard.allowStudentEdit === true}
+                  onChange={(e) => handlePermissionChange(e.target.checked)}
+                />
+                <PencilSquareIcon className="h-4 w-4" />
+                Allow students to edit
+              </label>
+            )}
+          </div>
+        </div>
+
+        {error && (
+          <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
+            {error}
+          </div>
+        )}
+
+        {!selectedGroupId ? (
+          <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-gray-500">
+            <UserGroupIcon className="h-12 w-12 mx-auto mb-2 text-gray-400" />
+            Select a group to open the whiteboard.
+          </div>
+        ) : loading ? (
+          <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-gray-500">
+            Loading whiteboard…
+          </div>
+        ) : whiteboard ? (
+          <div className="bg-white rounded-xl border border-gray-200 p-4">
+            {connecting && <p className="text-xs text-gray-500 mb-2">Connecting…</p>}
+            {!whiteboard.canEdit && (
+              <p className="text-sm text-amber-700 bg-amber-50 rounded-lg p-2 mb-3">
+                View only. Only the teacher can allow students to edit.
+              </p>
+            )}
+            <WhiteboardCanvas
+              content={whiteboard.content}
+              onContentChange={handleContentChange}
+              canEdit={whiteboard.canEdit}
+              width={800}
+              height={500}
+            />
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}

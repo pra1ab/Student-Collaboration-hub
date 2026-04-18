@@ -1,0 +1,23 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: sch-mysql
+    environment:
+      MYSQL_DATABASE: student_collaboration_hub
+      MYSQL_USER: student_collaboration_hub
+      MYSQL_PASSWORD: 12345
+      MYSQL_ROOT_PASSWORD: root12345
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - sch-network
+
+volumes:
+  mysql_data:
+    driver: local
+
+networks:
+  sch-network:
+    driver: bridge
