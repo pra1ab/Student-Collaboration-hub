@@ -4,11 +4,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sch.backend.dto.meeting.CreateMeetingRequest;
 import com.sch.backend.dto.meeting.MeetingResponse;
-import com.sch.backend.entity.Group;
 import com.sch.backend.entity.Meeting;
 import com.sch.backend.entity.Role;
 import com.sch.backend.entity.User;
-import com.sch.backend.repository.GroupRepository;
 import com.sch.backend.repository.MeetingRepository;
 import com.sch.backend.repository.UserRepository;
 import com.sch.backend.service.ZoomService;
@@ -69,7 +67,6 @@ public class ZoomServiceImpl implements ZoomService {
     private final ObjectMapper objectMapper;
     private final MeetingRepository meetingRepository;
     private final UserRepository userRepository;
-    private final GroupRepository groupRepository;
 
     private static final String ZOOM_TOKEN_URL = "https://zoom.us/oauth/token";
     private static final String ZOOM_API_BASE_URL = "https://api.zoom.us/v2";
@@ -316,14 +313,6 @@ public class ZoomServiceImpl implements ZoomService {
             meeting.setDuration(request.getDuration() != null ? request.getDuration() : 60);
             meeting.setTimezone(request.getTimezone());
 
-            // Set group if provided
-            if (request.getGroupId() != null) {
-                Group group = groupRepository.findById(request.getGroupId())
-                    .orElseThrow(() -> new RuntimeException("Group not found with ID: " + request.getGroupId()));
-                meeting.setGroup(group);
-                log.info("Associated meeting with group: {} (ID: {})", group.getName(), group.getId());
-            }
-
             // Initialize allowedTeachers set (even if empty)
             java.util.Set<User> allowedTeachers = new java.util.HashSet<>();
             
@@ -440,12 +429,6 @@ public class ZoomServiceImpl implements ZoomService {
         response.setPassword(meeting.getPassword());
         response.setHostEmail(meeting.getCreator().getEmail());
         response.setCreatedAt(meeting.getCreatedAt());
-        
-        // Set group information if available
-        if (meeting.getGroup() != null) {
-            response.setGroupId(meeting.getGroup().getId());
-            response.setGroupName(meeting.getGroup().getName());
-        }
         
         // Convert allowed teachers to email list
         if (meeting.getAllowedTeachers() != null && !meeting.getAllowedTeachers().isEmpty()) {

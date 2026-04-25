@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { CalendarIcon, ClockIcon, LockClosedIcon, UserGroupIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import meetingService from '../../services/meetingService';
-import teacherService from '../../services/teacherService';
 
 const CreateMeeting = ({ onMeetingCreated }) => {
   // Get current date/time for min values
@@ -20,7 +19,6 @@ const CreateMeeting = ({ onMeetingCreated }) => {
     password: '',
     enableWaitingRoom: true,
     enableJoinBeforeHost: false,
-    groupId: null,
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -29,8 +27,6 @@ const CreateMeeting = ({ onMeetingCreated }) => {
   const [teachers, setTeachers] = useState([]);
   const [selectedTeachers, setSelectedTeachers] = useState([]);
   const [loadingTeachers, setLoadingTeachers] = useState(false);
-  const [groups, setGroups] = useState([]);
-  const [loadingGroups, setLoadingGroups] = useState(false);
   const [showTeacherDropdown, setShowTeacherDropdown] = useState(false);
   const [teacherSearchQuery, setTeacherSearchQuery] = useState('');
 
@@ -49,22 +45,6 @@ const CreateMeeting = ({ onMeetingCreated }) => {
       }
     };
     fetchTeachers();
-  }, []);
-
-  // Fetch groups on component mount
-  useEffect(() => {
-    const fetchGroups = async () => {
-      try {
-        setLoadingGroups(true);
-        const response = await teacherService.getTeacherGroups();
-        setGroups(response);
-      } catch (err) {
-        console.error('Error fetching groups:', err);
-      } finally {
-        setLoadingGroups(false);
-      }
-    };
-    fetchGroups();
   }, []);
 
   const handleChange = (e) => {
@@ -146,7 +126,6 @@ const CreateMeeting = ({ onMeetingCreated }) => {
         enableWaitingRoom: formData.enableWaitingRoom,
         enableJoinBeforeHost: formData.enableJoinBeforeHost,
         allowedTeacherIds: selectedTeachers.map(t => t.id.toString()), // Send teacher IDs
-        groupId: formData.groupId ? parseInt(formData.groupId) : null,
       };
 
       const response = await meetingService.createMeeting(meetingData);
@@ -218,7 +197,6 @@ const CreateMeeting = ({ onMeetingCreated }) => {
                 password: '',
                 enableWaitingRoom: true,
                 enableJoinBeforeHost: false,
-                groupId: null,
               });
             }}
             className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
@@ -451,36 +429,6 @@ const CreateMeeting = ({ onMeetingCreated }) => {
           
           {loadingTeachers && (
             <p className="text-xs text-gray-500 mt-2">Loading teachers...</p>
-          )}
-        </div>
-
-        {/* Group Selection Section */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            <UserGroupIcon className="h-5 w-5 inline mr-2" />
-            Assign to Group (Optional)
-          </label>
-          <p className="text-xs text-gray-500 mb-3">
-            Select a group to make this meeting accessible to all students in that group.
-          </p>
-          
-          <select
-            name="groupId"
-            value={formData.groupId || ''}
-            onChange={handleChange}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-            disabled={loadingGroups}
-          >
-            <option value="">No group selected</option>
-            {groups.map((group) => (
-              <option key={group.id} value={group.id}>
-                {group.name} ({group.students?.length || 0} students)
-              </option>
-            ))}
-          </select>
-          
-          {loadingGroups && (
-            <p className="text-xs text-gray-500 mt-2">Loading groups...</p>
           )}
         </div>
 

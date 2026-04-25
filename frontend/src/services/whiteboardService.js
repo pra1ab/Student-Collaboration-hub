@@ -25,40 +25,54 @@ const whiteboardService = {
    * Connect to whiteboard WebSocket, subscribe to updates, and return a send function.
    * @param {number} groupId
    * @param {(msg: { type, content?, allowStudentEdit? }) => void} onMessage
+   * @param {() => void} [onConnected] - called once the STOMP session is established
+   * @param {(err: string) => void} [onError] - called if the STOMP connection fails
    * @returns {{ send: (type: string, payload: object) => void, disconnect: () => void }}
    */
-  connectSocket(groupId, onMessage) {
+  connectSocket(groupId, onMessage, onConnected, onError) {
     const token = localStorage.getItem('token');
-    const sock = new SockJS(WS_BASE + '/ws?token=' + encodeURIComponent(token || ''));
+    if (!token) {
+      if (onError) onError('No authentication token found. Please log in again.');
+      return { send: () => {}, disconnect: () => {} };
+    }
+
+    const sock = new SockJS(WS_BASE + '/ws?token=' + encodeURIComponent(token));
     const client = new Client({
       webSocketFactory: () => sock,
       connectHeaders: {},
-      debug: (str) => {},
+      debug: () => {},
+      reconnectDelay: 5000,
       onConnect: () => {
         client.subscribe('/topic/whiteboard/' + groupId, (frame) => {
           try {
             const msg = JSON.parse(frame.body);
             onMessage(msg);
-          } catch (e) {
+          } catch {
             onMessage({ type: 'content', content: frame.body });
           }
         });
+        if (onConnected) onConnected();
       },
       onStompError: (frame) => {
         console.error('STOMP error', frame);
+        if (onError) onError(frame.headers?.message || 'WebSocket connection error');
+      },
+      onDisconnect: () => {
+        // reconnectDelay handles automatic reconnect
       },
     });
     client.activate();
 
     return {
       send(type, payload = {}) {
-        if (client.connected) {
-          client.publish({
-            destination: '/app/whiteboard/' + groupId + '/update',
-            body: JSON.stringify({ type, ...payload }),
-          });
-        }
+        if (!client.connected) return false;
+        client.publish({
+          destination: '/app/whiteboard/' + groupId + '/update',
+          body: JSON.stringify({ type, ...payload }),
+        });
+        return true;
       },
+      isConnected: () => client.connected,
       disconnect: () => client.deactivate(),
     };
   },

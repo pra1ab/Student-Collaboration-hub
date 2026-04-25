@@ -85,6 +85,15 @@ public class TeacherResourceController {
     }
 
     /**
+     * Get all resources in a specific group
+     */
+    @GetMapping("/groups/{groupId}/resources")
+    public ResponseEntity<List<GroupResourceDTO>> getGroupResources(@PathVariable Long groupId) {
+        List<GroupResourceDTO> resources = resourceService.getGroupResources(groupId);
+        return ResponseEntity.ok(resources);
+    }
+
+    /**
      * Get all resources uploaded by current teacher
      */
     @GetMapping("/resources")

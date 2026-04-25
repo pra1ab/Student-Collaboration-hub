@@ -20,6 +20,7 @@ const TeacherSettings = () => {
     newPassword: '',
     confirmPassword: '',
   });
+  const [notice, setNotice] = useState('');
 
   const handleChange = (e) => {
     setFormData({
@@ -30,8 +31,7 @@ const TeacherSettings = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    // Handle form submission
-    console.log('Form submitted:', formData);
+    setNotice('Profile editing is not yet available. Use the forgot-password flow to change your password.');
   };
 
   const tabs = [
@@ -77,6 +77,11 @@ const TeacherSettings = () => {
         {/* Main Content */}
         <div className="lg:col-span-3">
           <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-8">
+            {notice && (
+              <div className="mb-6 p-4 bg-amber-50 border border-amber-200 text-amber-800 rounded-lg text-sm">
+                {notice}
+              </div>
+            )}
             {activeTab === 'profile' && (
               <form onSubmit={handleSubmit} className="space-y-6">
                 <div>

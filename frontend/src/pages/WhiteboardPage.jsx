@@ -5,6 +5,7 @@ import {
   TrashIcon,
   UserGroupIcon,
   PencilSquareIcon,
+  InformationCircleIcon,
 } from '@heroicons/react/24/outline';
 import apiClient from '../services/apiClient';
 import whiteboardService from '../services/whiteboardService';
@@ -17,34 +18,41 @@ export default function WhiteboardPage({ isTeacher = false }) {
   const [whiteboard, setWhiteboard] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [connecting, setConnecting] = useState(false);
   const socketRef = useRef(null);
   const contentRef = useRef(null);
 
+  // loadGroups depends only on isTeacher; uses functional setSelectedGroupId to avoid stale closure
   const loadGroups = useCallback(async () => {
     setError('');
     try {
       const endpoint = isTeacher ? '/teacher/groups' : '/student/groups';
       const response = await apiClient.get(endpoint);
       setGroups(response.data);
-      if (response.data.length > 0 && !selectedGroupId) setSelectedGroupId(response.data[0].id);
+      if (response.data.length > 0) {
+        setSelectedGroupId((prev) => prev || response.data[0].id);
+      }
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Failed to load groups');
     }
-  }, [selectedGroupId, isTeacher]);
-
-  useEffect(() => {
-    loadGroups();
   }, [isTeacher]);
 
   useEffect(() => {
+    loadGroups();
+  }, [loadGroups]);
+
+  // Fetch whiteboard state whenever selected group changes
+  useEffect(() => {
     if (!selectedGroupId) {
       setWhiteboard(null);
+      setNotice('');
       return;
     }
     let cancelled = false;
     setLoading(true);
     setError('');
+    setNotice('');
     whiteboardService
       .getWhiteboard(selectedGroupId)
       .then((data) => {
@@ -54,7 +62,15 @@ export default function WhiteboardPage({ isTeacher = false }) {
         }
       })
       .catch((err) => {
-        if (!cancelled) setError(err.response?.data?.message || err.message || 'Failed to load whiteboard');
+        if (!cancelled) {
+          const msg = err.response?.data?.message || err.message || 'Failed to load whiteboard';
+          // "Not started" is informational, not an error
+          if (msg.toLowerCase().includes('not started') || msg.toLowerCase().includes('has not started')) {
+            setNotice(msg);
+          } else {
+            setError(msg);
+          }
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -62,26 +78,46 @@ export default function WhiteboardPage({ isTeacher = false }) {
     return () => { cancelled = true; };
   }, [selectedGroupId]);
 
+  // WebSocket connection for real-time sync
   useEffect(() => {
     if (!selectedGroupId) return;
     setConnecting(true);
-    const { send, disconnect } = whiteboardService.connectSocket(selectedGroupId, (msg) => {
-      if (msg.type === 'content' && msg.content !== undefined) {
-        contentRef.current = msg.content;
-        setWhiteboard((prev) => (prev ? { ...prev, content: msg.content } : null));
+    const { send, disconnect } = whiteboardService.connectSocket(
+      selectedGroupId,
+      (msg) => {
+        if (msg.type === 'content' && msg.content !== undefined) {
+          contentRef.current = msg.content;
+          setWhiteboard((prev) => (prev ? { ...prev, content: msg.content } : null));
+        }
+        if (msg.type === 'permission' && msg.allowStudentEdit !== undefined) {
+          setWhiteboard((prev) => {
+            if (!prev) return null;
+            // Teachers and admins can always edit; students follow allowStudentEdit
+            const newCanEdit = isTeacher || msg.allowStudentEdit;
+            return { ...prev, allowStudentEdit: msg.allowStudentEdit, canEdit: newCanEdit };
+          });
+        }
+      },
+      () => setConnecting(false),
+      (errMsg) => {
+        setConnecting(false);
+        setError(errMsg);
       }
-      if (msg.type === 'permission' && msg.allowStudentEdit !== undefined) {
-        setWhiteboard((prev) => (prev ? { ...prev, allowStudentEdit: msg.allowStudentEdit } : null));
-      }
-    });
+    );
     socketRef.current = { send, disconnect };
-    setConnecting(false);
-    return () => disconnect();
-  }, [selectedGroupId]);
+    return () => {
+      disconnect();
+      socketRef.current = null;
+      setConnecting(false);
+    };
+  }, [selectedGroupId, isTeacher]);
 
   const handleContentChange = useCallback(
     (newContent) => {
       if (!socketRef.current || !whiteboard?.canEdit) return;
+      if (!socketRef.current.isConnected?.()) {
+        // Will be checked inside send() — it guards on client.connected
+      }
       contentRef.current = newContent;
       socketRef.current.send('content', { content: newContent });
     },
@@ -110,6 +146,7 @@ export default function WhiteboardPage({ isTeacher = false }) {
   return (
     <div className="min-h-screen bg-gray-50 p-4 md:p-6">
       <div className="max-w-5xl mx-auto">
+        {/* Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
           <div className="flex items-center gap-3">
             <button
@@ -145,7 +182,7 @@ export default function WhiteboardPage({ isTeacher = false }) {
               </button>
             )}
             {isTeacher && whiteboard && (
-              <label className="flex items-center gap-2 px-3 py-2 bg-gray-100 rounded-lg text-sm cursor-pointer">
+              <label className="flex items-center gap-2 px-3 py-2 bg-gray-100 rounded-lg text-sm cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={whiteboard.allowStudentEdit === true}
@@ -158,9 +195,19 @@ export default function WhiteboardPage({ isTeacher = false }) {
           </div>
         </div>
 
+        {/* Errors */}
         {error && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
-            {error}
+          <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm flex items-center justify-between gap-2">
+            <span>{error}</span>
+            <button type="button" onClick={() => setError('')} className="text-red-500 hover:text-red-700 flex-shrink-0">✕</button>
+          </div>
+        )}
+
+        {/* Info notice (non-error messages) */}
+        {notice && (
+          <div className="mb-4 p-3 bg-blue-50 border border-blue-200 text-blue-700 rounded-lg text-sm flex items-center gap-2">
+            <InformationCircleIcon className="h-5 w-5 flex-shrink-0" />
+            <span>{notice}</span>
           </div>
         )}
 
@@ -175,21 +222,25 @@ export default function WhiteboardPage({ isTeacher = false }) {
           </div>
         ) : whiteboard ? (
           <div className="bg-white rounded-xl border border-gray-200 p-4">
-            {connecting && <p className="text-xs text-gray-500 mb-2">Connecting…</p>}
-            {!whiteboard.canEdit && (
+            {connecting && (
+              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 px-3 py-2 rounded-lg mb-2">
+                Connecting to real-time sync… Drawing is paused until connected.
+              </p>
+            )}
+            {!connecting && !whiteboard.canEdit && (
               <p className="text-sm text-amber-700 bg-amber-50 rounded-lg p-2 mb-3">
-                View only. Only the teacher can allow students to edit.
+                View only.{isTeacher ? '' : ' The teacher can allow you to draw.'}
               </p>
             )}
             <WhiteboardCanvas
               content={whiteboard.content}
               onContentChange={handleContentChange}
-              canEdit={whiteboard.canEdit}
+              canEdit={whiteboard.canEdit && !connecting}
               width={800}
               height={500}
             />
           </div>
-        ) : null}
+        ) : !notice && !error ? null : null}
       </div>
     </div>
   );

@@ -3,7 +3,6 @@ import { useRef, useEffect, useCallback, useState } from 'react';
 const DEFAULT_COLOR = '#000000';
 const DEFAULT_WIDTH = 2;
 const ERASER_WIDTH = 24;
-const DEFAULT_FONT_SIZE = 20;
 const TEXT_FONT_SIZE = 20;
 
 function genId() {
@@ -20,7 +19,7 @@ function parseContent(content) {
   }
 }
 
-function drawItem(ctx, item, width, height) {
+function drawItem(ctx, item) {
   if (!ctx) return;
   const type = item.type || 'stroke';
   if (type === 'stroke') {
@@ -32,9 +31,7 @@ function drawItem(ctx, item, width, height) {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.moveTo(points[0].x, points[0].y);
-    for (let i = 1; i < points.length; i++) {
-      ctx.lineTo(points[i].x, points[i].y);
-    }
+    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
     ctx.stroke();
   } else if (type === 'eraser') {
     const points = item.points || [];
@@ -47,23 +44,19 @@ function drawItem(ctx, item, width, height) {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.moveTo(points[0].x, points[0].y);
-    for (let i = 1; i < points.length; i++) {
-      ctx.lineTo(points[i].x, points[i].y);
-    }
+    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
     ctx.stroke();
     ctx.restore();
   } else if (type === 'text') {
-    const x = item.x ?? 0;
-    const y = item.y ?? 0;
     const text = item.text || '';
     if (!text) return;
-    const fontSize = item.fontSize ?? DEFAULT_FONT_SIZE;
+    const fontSize = item.fontSize ?? TEXT_FONT_SIZE;
     const fontWeight = item.fontWeight === 'bold' ? 'bold' : 'normal';
     const fontStyle = item.fontStyle === 'italic' ? 'italic' : 'normal';
     ctx.font = `${fontStyle} ${fontWeight} ${fontSize}px sans-serif`;
     ctx.fillStyle = item.color || DEFAULT_COLOR;
     ctx.textBaseline = 'top';
-    ctx.fillText(text, x, y);
+    ctx.fillText(text, item.x ?? 0, item.y ?? 0);
   }
 }
 
@@ -72,7 +65,7 @@ function drawAll(ctx, items, width, height) {
   ctx.clearRect(0, 0, width, height);
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, width, height);
-  items.forEach((item) => drawItem(ctx, item, width, height));
+  items.forEach((item) => drawItem(ctx, item));
 }
 
 export default function WhiteboardCanvas({
@@ -101,10 +94,16 @@ export default function WhiteboardCanvas({
   }, []);
 
   useEffect(() => {
-    strokesRef.current = parseContent(content);
-    redraw();
+    const incoming = parseContent(content);
+    // Don't let a stale server echo (fewer strokes than we already have locally) overwrite
+    // in-progress drawing. Always adopt if it's a clear (length 0), equal, or more strokes.
+    if (incoming.length === 0 || incoming.length >= strokesRef.current.length) {
+      strokesRef.current = incoming;
+      redraw();
+    }
   }, [content, redraw]);
 
+  // Returns logical canvas coordinates from a pointer/touch event
   const getPoint = (e) => {
     const canvas = canvasRef.current;
     if (!canvas) return null;
@@ -119,6 +118,18 @@ export default function WhiteboardCanvas({
     };
   };
 
+  // Returns CSS-pixel position of a logical coordinate (for overlay elements)
+  const toCssPos = (lx, ly) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return { left: lx, top: ly };
+    const scaleX = canvas.clientWidth / canvas.width;
+    const scaleY = canvas.clientHeight / canvas.height;
+    return {
+      left: Math.min(lx * scaleX, canvas.clientWidth - 140),
+      top: Math.min(ly * scaleY, canvas.clientHeight - 80),
+    };
+  };
+
   const pushAndSync = useCallback(
     (newItem) => {
       const next = [...strokesRef.current, newItem];
@@ -127,6 +138,14 @@ export default function WhiteboardCanvas({
     },
     [onContentChange]
   );
+
+  const handleUndo = useCallback(() => {
+    if (strokesRef.current.length === 0) return;
+    const next = strokesRef.current.slice(0, -1);
+    strokesRef.current = next;
+    redraw();
+    onContentChange(JSON.stringify(next));
+  }, [onContentChange, redraw]);
 
   const handleStart = (e) => {
     if (!canEdit) return;
@@ -159,6 +178,7 @@ export default function WhiteboardCanvas({
     const ctx = canvasRef.current?.getContext('2d');
     if (ctx) {
       const s = currentStrokeRef.current;
+      const pts = s.points;
       if (s.type === 'eraser') {
         ctx.save();
         ctx.globalCompositeOperation = 'destination-out';
@@ -167,7 +187,6 @@ export default function WhiteboardCanvas({
         ctx.lineWidth = s.width;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        const pts = s.points;
         ctx.moveTo(pts[pts.length - 2].x, pts[pts.length - 2].y);
         ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
         ctx.stroke();
@@ -178,7 +197,6 @@ export default function WhiteboardCanvas({
         ctx.lineWidth = s.width;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        const pts = s.points;
         ctx.moveTo(pts[pts.length - 2].x, pts[pts.length - 2].y);
         ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
         ctx.stroke();
@@ -187,8 +205,7 @@ export default function WhiteboardCanvas({
   };
 
   const handleEnd = (e) => {
-    if (!canEdit || tool === 'text') return;
-    if (!isDrawing) return;
+    if (!canEdit || tool === 'text' || !isDrawing) return;
     e.preventDefault();
     setIsDrawing(false);
     const stroke = currentStrokeRef.current;
@@ -218,13 +235,15 @@ export default function WhiteboardCanvas({
     setTextInput(null);
   };
 
-  const cursor =
-    !canEdit ? 'default' : tool === 'text' ? 'text' : tool === 'eraser' ? 'cell' : 'crosshair';
+  const cursor = !canEdit ? 'default' : tool === 'text' ? 'text' : tool === 'eraser' ? 'cell' : 'crosshair';
+
+  const textOverlayStyle = textInput ? toCssPos(textInput.x, textInput.y) : {};
 
   return (
     <div className="flex flex-col gap-2">
       {canEdit && (
         <div className="flex flex-wrap items-center gap-2 p-2 bg-gray-100 rounded-lg border border-gray-200">
+          {/* Tools */}
           <div className="flex items-center gap-1 border-r border-gray-300 pr-2">
             <button
               type="button"
@@ -257,6 +276,8 @@ export default function WhiteboardCanvas({
               </svg>
             </button>
           </div>
+
+          {/* Text formatting */}
           {tool === 'text' && (
             <div className="flex items-center gap-1 border-r border-gray-300 pr-2">
               <button
@@ -277,8 +298,10 @@ export default function WhiteboardCanvas({
               </button>
             </div>
           )}
-          {tool === 'pen' && (
-            <div className="flex items-center gap-2">
+
+          {/* Color + width (pen/text) */}
+          {(tool === 'pen' || tool === 'text') && (
+            <div className="flex items-center gap-2 border-r border-gray-300 pr-2">
               <input
                 type="color"
                 value={penColor}
@@ -286,19 +309,31 @@ export default function WhiteboardCanvas({
                 className="w-8 h-8 rounded border border-gray-300 cursor-pointer"
                 title="Color"
               />
-              <select
-                value={penWidth}
-                onChange={(e) => setPenWidth(Number(e.target.value))}
-                className="border border-gray-300 rounded px-2 py-1 text-sm"
-              >
-                {[1, 2, 4, 6, 8].map((w) => (
-                  <option key={w} value={w}>
-                    {w}px
-                  </option>
-                ))}
-              </select>
+              {tool === 'pen' && (
+                <select
+                  value={penWidth}
+                  onChange={(e) => setPenWidth(Number(e.target.value))}
+                  className="border border-gray-300 rounded px-2 py-1 text-sm"
+                >
+                  {[1, 2, 4, 6, 8].map((w) => (
+                    <option key={w} value={w}>{w}px</option>
+                  ))}
+                </select>
+              )}
             </div>
           )}
+
+          {/* Undo */}
+          <button
+            type="button"
+            title="Undo"
+            onClick={handleUndo}
+            className="p-2 rounded hover:bg-gray-200 ml-auto"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h10a8 8 0 018 8v2M3 10l6 6M3 10l6-6" />
+            </svg>
+          </button>
         </div>
       )}
 
@@ -320,15 +355,13 @@ export default function WhiteboardCanvas({
             cursor,
             touchAction: 'none',
             maxWidth: '100%',
+            display: 'block',
           }}
         />
         {textInput && (
           <div
             className="absolute bg-white border-2 border-blue-400 rounded shadow-lg p-1 min-w-[120px]"
-            style={{
-              left: Math.min(textInput.x, width - 140),
-              top: Math.min(textInput.y, height - 80),
-            }}
+            style={textOverlayStyle}
           >
             <input
               type="text"
@@ -339,18 +372,13 @@ export default function WhiteboardCanvas({
                 fontWeight: bold ? 'bold' : 'normal',
                 fontStyle: italic ? 'italic' : 'normal',
                 fontSize: `${TEXT_FONT_SIZE}px`,
+                color: penColor,
               }}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  handleTextSubmit(e.target.value);
-                }
-                if (e.key === 'Escape') {
-                  setTextInput(null);
-                }
+                if (e.key === 'Enter') handleTextSubmit(e.target.value);
+                if (e.key === 'Escape') setTextInput(null);
               }}
-              onBlur={(e) => {
-                handleTextSubmit(e.target.value);
-              }}
+              onBlur={(e) => handleTextSubmit(e.target.value)}
             />
           </div>
         )}

@@ -8,11 +8,7 @@ const TeacherRoute = ({ children }) => {
     return <Navigate to="/login" replace />;
   }
 
-  if (user?.role !== 'ROLE_TEACHER') {
-    // Redirect based on role
-    if (user?.role === 'ROLE_ADMIN') {
-      return <Navigate to="/admin" replace />;
-    }
+  if (user?.role !== 'ROLE_TEACHER' && user?.role !== 'ROLE_ADMIN') {
     return <Navigate to="/dashboard" replace />;
   }
 

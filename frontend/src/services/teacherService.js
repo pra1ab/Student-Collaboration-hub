@@ -1,6 +1,11 @@
 import apiClient from './apiClient';
 
 const teacherService = {
+  getGroups: async () => {
+    const response = await apiClient.get('/teacher/groups');
+    return response.data;
+  },
+
   getStudents: async () => {
     const response = await apiClient.get('/teacher/students');
     return response.data;
@@ -8,11 +13,6 @@ const teacherService = {
 
   updateStudentClassCategories: async (userId, classCategoryIds) => {
     const response = await apiClient.put(`/teacher/students/${userId}/class-categories`, classCategoryIds || []);
-    return response.data;
-  },
-
-  getTeacherGroups: async () => {
-    const response = await apiClient.get('/teacher/groups');
     return response.data;
   },
 };

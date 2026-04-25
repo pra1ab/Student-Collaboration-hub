@@ -50,7 +50,7 @@ export default function TeacherResources() {
 
     const fetchGroupResources = async (groupId) => {
         try {
-            const response = await apiClient.get(`/student/groups/${groupId}/resources`);
+            const response = await apiClient.get(`/teacher/groups/${groupId}/resources`);
             setResources(response.data);
             setError(null);
         } catch (err) {

@@ -17,6 +17,8 @@ import VerifyResetCode from './components/auth/VerifyResetCode';
 import ResetPassword from './components/auth/ResetPassword';
 import Dashboard from './pages/Dashboard';
 import StudentResources from './pages/StudentResources';
+import StudentGroups from './pages/StudentGroups';
+import StudentTasks from './pages/StudentTasks';
 import OAuth2RedirectHandler from './components/auth/OAuth2RedirectHandler';
 import FeaturesPage from './pages/FeaturesPage';
 import AboutPage from './pages/AboutPage';
@@ -239,6 +241,34 @@ function App() {
                 <main className="flex-grow">
                   <ProtectedRoute>
                     <StudentResources />
+                  </ProtectedRoute>
+                </main>
+                <Footer />
+              </>
+            }
+          />
+          <Route
+            path="/dashboard/groups"
+            element={
+              <>
+                <Header />
+                <main className="flex-grow">
+                  <ProtectedRoute>
+                    <StudentGroups />
+                  </ProtectedRoute>
+                </main>
+                <Footer />
+              </>
+            }
+          />
+          <Route
+            path="/dashboard/tasks"
+            element={
+              <>
+                <Header />
+                <main className="flex-grow">
+                  <ProtectedRoute>
+                    <StudentTasks />
                   </ProtectedRoute>
                 </main>
                 <Footer />

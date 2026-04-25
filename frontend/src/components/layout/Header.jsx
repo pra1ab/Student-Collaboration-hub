@@ -3,6 +3,26 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { logout } from '../../redux/slices/authSlice';
 
+const NAV_BY_ROLE = {
+  ROLE_STUDENT: [
+    { label: 'Dashboard', to: '/dashboard' },
+    { label: 'Groups', to: '/dashboard/groups' },
+    { label: 'Resources', to: '/dashboard/resources' },
+    { label: 'Tasks', to: '/dashboard/tasks' },
+    { label: 'Whiteboard', to: '/dashboard/whiteboard' },
+  ],
+  ROLE_TEACHER: [
+    { label: 'Teacher Portal', to: '/teacher' },
+    { label: 'My Groups', to: '/teacher/groups' },
+    { label: 'Resources', to: '/teacher/resources' },
+  ],
+  ROLE_ADMIN: [
+    { label: 'Admin Panel', to: '/admin' },
+    { label: 'Users', to: '/admin/users' },
+    { label: 'Groups', to: '/admin/groups' },
+  ],
+};
+
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { user, isAuthenticated } = useSelector((state) => state.auth);
@@ -13,6 +33,14 @@ const Header = () => {
     dispatch(logout());
     navigate('/login');
   };
+
+  const navLinks = (isAuthenticated && user?.role && NAV_BY_ROLE[user.role]) || [];
+
+  const roleBadgeColor = {
+    ROLE_ADMIN: 'bg-red-100 text-red-700',
+    ROLE_TEACHER: 'bg-purple-100 text-purple-700',
+    ROLE_STUDENT: 'bg-blue-100 text-blue-700',
+  }[user?.role] || 'bg-gray-100 text-gray-700';
 
   return (
     <header className="bg-white shadow-md sticky top-0 z-50">
@@ -31,23 +59,21 @@ const Header = () => {
           </div>
 
           {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center space-x-4">
+          <div className="hidden md:flex items-center space-x-1">
             {isAuthenticated ? (
               <>
-                <Link to="/dashboard" className="text-gray-700 hover:text-blue-600 px-3 py-2 rounded-md text-sm font-medium">
-                  Dashboard
-                </Link>
-                <Link to="/groups" className="text-gray-700 hover:text-blue-600 px-3 py-2 rounded-md text-sm font-medium">
-                  Groups
-                </Link>
-                <Link to="/resources" className="text-gray-700 hover:text-blue-600 px-3 py-2 rounded-md text-sm font-medium">
-                  Resources
-                </Link>
-                
-                {/* User Menu */}
+                {navLinks.map((link) => (
+                  <Link
+                    key={link.to}
+                    to={link.to}
+                    className="text-gray-700 hover:text-blue-600 px-3 py-2 rounded-md text-sm font-medium"
+                  >
+                    {link.label}
+                  </Link>
+                ))}
                 <div className="ml-4 flex items-center space-x-3">
                   <span className="text-sm text-gray-700">{user?.username}</span>
-                  <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-medium">
+                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${roleBadgeColor}`}>
                     {user?.role?.replace('ROLE_', '')}
                   </span>
                   <button
@@ -106,17 +132,20 @@ const Header = () => {
               <div className="space-y-1">
                 <div className="px-3 py-2 text-sm text-gray-700 border-b border-gray-200">
                   <p className="font-medium">{user?.username}</p>
-                  <p className="text-xs text-gray-500">{user?.role?.replace('ROLE_', '')}</p>
+                  <p className={`text-xs mt-0.5 font-medium ${roleBadgeColor} inline-block px-2 py-0.5 rounded-full`}>
+                    {user?.role?.replace('ROLE_', '')}
+                  </p>
                 </div>
-                <Link to="/dashboard" className="block px-3 py-2 text-gray-700 hover:bg-gray-50 rounded-md">
-                  Dashboard
-                </Link>
-                <Link to="/groups" className="block px-3 py-2 text-gray-700 hover:bg-gray-50 rounded-md">
-                  Groups
-                </Link>
-                <Link to="/resources" className="block px-3 py-2 text-gray-700 hover:bg-gray-50 rounded-md">
-                  Resources
-                </Link>
+                {navLinks.map((link) => (
+                  <Link
+                    key={link.to}
+                    to={link.to}
+                    onClick={() => setIsMenuOpen(false)}
+                    className="block px-3 py-2 text-gray-700 hover:bg-gray-50 rounded-md"
+                  >
+                    {link.label}
+                  </Link>
+                ))}
                 <button
                   onClick={handleLogout}
                   className="block w-full text-left px-3 py-2 text-red-600 hover:bg-red-50 rounded-md"
@@ -126,22 +155,22 @@ const Header = () => {
               </div>
             ) : (
               <div className="space-y-1">
-                <Link to="/features" className="block px-3 py-2 text-gray-700 hover:bg-gray-50 rounded-md">
+                <Link to="/features" onClick={() => setIsMenuOpen(false)} className="block px-3 py-2 text-gray-700 hover:bg-gray-50 rounded-md">
                   Features
                 </Link>
-                <Link to="/about" className="block px-3 py-2 text-gray-700 hover:bg-gray-50 rounded-md">
+                <Link to="/about" onClick={() => setIsMenuOpen(false)} className="block px-3 py-2 text-gray-700 hover:bg-gray-50 rounded-md">
                   About
                 </Link>
-                <Link to="/contact" className="block px-3 py-2 text-gray-700 hover:bg-gray-50 rounded-md">
+                <Link to="/contact" onClick={() => setIsMenuOpen(false)} className="block px-3 py-2 text-gray-700 hover:bg-gray-50 rounded-md">
                   Contact
                 </Link>
-                <Link to="/faq" className="block px-3 py-2 text-gray-700 hover:bg-gray-50 rounded-md">
+                <Link to="/faq" onClick={() => setIsMenuOpen(false)} className="block px-3 py-2 text-gray-700 hover:bg-gray-50 rounded-md">
                   FAQ
                 </Link>
-                <Link to="/login" className="block px-3 py-2 text-gray-700 hover:bg-gray-50 rounded-md">
+                <Link to="/login" onClick={() => setIsMenuOpen(false)} className="block px-3 py-2 text-gray-700 hover:bg-gray-50 rounded-md">
                   Login
                 </Link>
-                <Link to="/register" className="block px-3 py-2 text-blue-600 hover:bg-blue-50 rounded-md">
+                <Link to="/register" onClick={() => setIsMenuOpen(false)} className="block px-3 py-2 text-blue-600 hover:bg-blue-50 rounded-md">
                   Sign Up
                 </Link>
               </div>

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import apiClient from '../../services/apiClient';
 
 export default function AdminGroups() {
+    const navigate = useNavigate();
     const [groups, setGroups] = useState([]);
     const [teachers, setTeachers] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -37,7 +38,6 @@ export default function AdminGroups() {
     const fetchTeachers = async () => {
         try {
             const response = await apiClient.get('/admin/users');
-            // Filter for teachers only
             const teacherList = response.data.filter(user => user.role === 'ROLE_TEACHER');
             setTeachers(teacherList);
         } catch (err) {
@@ -233,10 +233,7 @@ export default function AdminGroups() {
                         </div>
 
                         <button
-                            onClick={() => {
-                                // Navigate to manage students for this group
-                                window.location.href = `/admin/groups/${group.id}/students`;
-                            }}
+                            onClick={() => navigate(`/admin/groups/${group.id}/students`)}
                             className="w-full bg-gray-100 hover:bg-gray-200 text-gray-800 px-4 py-2 rounded-lg font-medium text-sm"
                         >
                             Manage Students
