@@ -30,7 +30,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/student")
 @RequiredArgsConstructor
-@PreAuthorize("hasAnyRole('STUDENT', 'TEACHER', 'ADMIN')")
+@PreAuthorize("hasAnyRole('STUDENT', 'ADMIN')")
 @Slf4j
 public class StudentResourceController {
 

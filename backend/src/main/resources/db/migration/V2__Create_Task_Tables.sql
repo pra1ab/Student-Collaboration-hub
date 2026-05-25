@@ -1,28 +1,32 @@
 CREATE TABLE tasks (
-    id BIGSERIAL PRIMARY KEY,
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
     title VARCHAR(255) NOT NULL,
     description TEXT,
-    group_id BIGINT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
-    teacher_id BIGINT NOT NULL REFERENCES users(id),
-    due_date TIMESTAMP,
+    group_id BIGINT NOT NULL,
+    teacher_id BIGINT NOT NULL,
+    due_date TIMESTAMP NULL,
     max_score INTEGER DEFAULT 100,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (group_id) REFERENCES app_groups(id) ON DELETE CASCADE,
+    FOREIGN KEY (teacher_id) REFERENCES app_users(id)
 );
 
 CREATE TABLE task_submissions (
-    id BIGSERIAL PRIMARY KEY,
-    task_id BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-    student_id BIGINT NOT NULL REFERENCES users(id),
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    task_id BIGINT NOT NULL,
+    student_id BIGINT NOT NULL,
     content TEXT,
     file_url VARCHAR(1000),
-    submitted_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    submitted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     score INTEGER,
     feedback TEXT,
     status VARCHAR(20) NOT NULL DEFAULT 'SUBMITTED',
-    updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
-    UNIQUE (task_id, student_id)
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY unique_task_student (task_id, student_id),
+    FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE,
+    FOREIGN KEY (student_id) REFERENCES app_users(id)
 );
 
 CREATE INDEX idx_tasks_group_id ON tasks(group_id);

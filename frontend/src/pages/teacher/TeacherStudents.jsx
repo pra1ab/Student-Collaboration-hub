@@ -64,7 +64,7 @@ const TeacherStudents = () => {
         <InformationCircleIcon className="h-5 w-5 text-blue-500 flex-shrink-0 mt-0.5" />
         <p className="text-sm text-blue-700">
           Student group membership is managed by your administrator. You can share resources,
-          open the whiteboard, and start meetings to interact with your students.
+          open the whiteboard, and start video calls to interact with your students.
         </p>
       </div>
 

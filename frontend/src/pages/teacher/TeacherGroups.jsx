@@ -55,7 +55,7 @@ const TeacherGroups = () => {
         <InformationCircleIcon className="h-5 w-5 text-blue-500 flex-shrink-0 mt-0.5" />
         <p className="text-sm text-blue-700">
           Groups are managed by your administrator. You can view your assigned groups and interact
-          with students through resources, whiteboard, and meetings.
+          with students through resources, whiteboard, and video calls.
         </p>
       </div>
 
@@ -151,11 +151,11 @@ const TeacherGroups = () => {
                     Whiteboard
                   </Link>
                   <Link
-                    to="/teacher/meetings"
+                    to="/teacher/video"
                     className="inline-flex items-center gap-2 px-4 py-2 bg-orange-50 text-orange-700 rounded-lg hover:bg-orange-100 text-sm font-medium transition-colors"
                   >
                     <VideoCameraIcon className="h-4 w-4" />
-                    Meeting
+                    Video Room
                   </Link>
                 </div>
 

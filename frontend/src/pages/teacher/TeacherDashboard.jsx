@@ -205,7 +205,7 @@ const TeacherDashboard = () => {
                 <span className="font-medium text-sm">Assign Tasks</span>
               </Link>
               <Link
-                to="/teacher/meetings"
+                to="/teacher/video"
                 className="w-full flex items-center gap-3 px-4 py-3 bg-orange-50 text-orange-700 rounded-lg hover:bg-orange-100 transition-colors"
               >
                 <VideoCameraIcon className="h-5 w-5" />

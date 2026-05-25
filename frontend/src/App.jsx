@@ -41,10 +41,9 @@ import TeacherGroups from './pages/teacher/TeacherGroups';
 import TeacherStudents from './pages/teacher/TeacherStudents';
 import TeacherTasks from './pages/teacher/TeacherTasks';
 import TeacherResources from './pages/teacher/TeacherResources';
-import TeacherMeetings from './pages/teacher/TeacherMeetings';
 import TeacherSettings from './pages/teacher/TeacherSettings';
-import VideoMeeting from './components/meeting/VideoMeeting';
 import WhiteboardPage from './pages/WhiteboardPage';
+import VideoRoom from './pages/VideoRoom';
 
 import './index.css';
 
@@ -289,6 +288,14 @@ function App() {
               </>
             }
           />
+          <Route
+            path="/dashboard/video"
+            element={
+              <ProtectedRoute>
+                <VideoRoom />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Admin routes - separate layout without Header/Footer */}
           <Route
@@ -322,16 +329,15 @@ function App() {
             <Route path="tasks" element={<TeacherTasks />} />
             <Route path="resources" element={<TeacherResources />} />
             <Route path="whiteboard" element={<WhiteboardPage isTeacher />} />
-            <Route path="meetings" element={<TeacherMeetings />} />
             <Route path="settings" element={<TeacherSettings />} />
           </Route>
 
-          {/* Video Meeting Route - Outside layout for fullscreen experience */}
+          {/* Video Room - standalone (no TeacherLayout) so navigation doesn't kill the call */}
           <Route
-            path="/teacher/meetings/:meetingId"
+            path="/teacher/video"
             element={
               <TeacherRoute>
-                <VideoMeeting />
+                <VideoRoom isTeacher />
               </TeacherRoute>
             }
           />

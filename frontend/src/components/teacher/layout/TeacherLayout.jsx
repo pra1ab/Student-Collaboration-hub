@@ -22,7 +22,7 @@ const navigation = [
   { name: 'Tasks', href: '/teacher/tasks', icon: ClipboardDocumentListIcon },
   { name: 'Resources', href: '/teacher/resources', icon: DocumentTextIcon },
   { name: 'Whiteboard', href: '/teacher/whiteboard', icon: PencilSquareIcon },
-  { name: 'Meetings', href: '/teacher/meetings', icon: VideoCameraIcon },
+  { name: 'Video Room', href: '/teacher/video', icon: VideoCameraIcon },
   { name: 'Settings', href: '/teacher/settings', icon: Cog6ToothIcon },
 ];
 

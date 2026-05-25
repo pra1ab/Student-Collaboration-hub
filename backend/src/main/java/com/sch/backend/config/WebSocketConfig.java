@@ -67,7 +67,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
             }
             String username = jwtUtils.getUsernameFromJwtToken(token);
             String email = jwtUtils.getEmailFromJwtToken(token);
-            return new StompPrincipal(username, email != null ? email : username);
+            Long userId = null;
+            try { userId = jwtUtils.getUserIdFromJwtToken(token); } catch (Exception ignored) {}
+            return new StompPrincipal(username, email != null ? email : username, userId);
         }
     }
 }

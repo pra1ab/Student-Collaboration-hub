@@ -91,12 +91,14 @@ export default function WhiteboardCanvas({
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     drawAll(ctx, strokesRef.current, canvas.width, canvas.height);
+    // Always re-draw the in-progress stroke so a server-sync never erases it mid-draw
+    const cur = currentStrokeRef.current;
+    if (cur && cur.points.length >= 2) drawItem(ctx, cur);
   }, []);
 
   useEffect(() => {
     const incoming = parseContent(content);
-    // Don't let a stale server echo (fewer strokes than we already have locally) overwrite
-    // in-progress drawing. Always adopt if it's a clear (length 0), equal, or more strokes.
+    // Skip stale echoes (fewer strokes = older state) but always apply a clear (length 0)
     if (incoming.length === 0 || incoming.length >= strokesRef.current.length) {
       strokesRef.current = incoming;
       redraw();

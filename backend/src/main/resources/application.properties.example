@@ -50,10 +50,3 @@ spring.mail.properties.mail.smtp.starttls.required=true
 spring.mail.properties.mail.smtp.connectiontimeout=5000
 spring.mail.properties.mail.smtp.timeout=5000
 spring.mail.properties.mail.smtp.writetimeout=5000
-
-# Zoom API Configuration
-# Get these from https://marketplace.zoom.us/develop/create
-# See ZOOM_SETUP.md for detailed instructions
-zoom.api.key=YOUR_ZOOM_API_KEY
-zoom.api.secret=YOUR_ZOOM_API_SECRET
-zoom.account.id=YOUR_ZOOM_ACCOUNT_ID

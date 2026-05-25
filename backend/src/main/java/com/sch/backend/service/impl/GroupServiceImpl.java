@@ -5,6 +5,7 @@ import com.sch.backend.dto.GroupRequest;
 import com.sch.backend.dto.StudentDTO;
 import com.sch.backend.entity.Group;
 import com.sch.backend.entity.User;
+import com.sch.backend.entity.Role;
 import com.sch.backend.exception.BadRequestException;
 import com.sch.backend.exception.EntityNotFoundException;
 import com.sch.backend.repository.GroupRepository;
@@ -30,9 +31,12 @@ public class GroupServiceImpl implements GroupService {
 
     @Override
     public GroupDTO createGroup(GroupRequest request) {
-        // Validate teacher exists
+        // Validate teacher exists and has correct role
         User teacher = userRepository.findById(request.getTeacherId())
                 .orElseThrow(() -> new EntityNotFoundException("Teacher not found"));
+        if (teacher.getRole() == null || teacher.getRole().getName() != Role.RoleType.ROLE_TEACHER) {
+            throw new BadRequestException("The specified user does not have the teacher role");
+        }
 
         // Create group
         Group group = new Group();

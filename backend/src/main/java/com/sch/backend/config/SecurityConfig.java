@@ -80,7 +80,6 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/teacher/**").hasAnyRole("TEACHER", "ADMIN")
                         .requestMatchers("/api/student/**").hasAnyRole("STUDENT", "TEACHER", "ADMIN")
-                        .requestMatchers("/api/meetings/**").hasAnyRole("TEACHER", "ADMIN")
                         .requestMatchers("/api/whiteboard/**").authenticated()
                         .anyRequest().authenticated()
                 )

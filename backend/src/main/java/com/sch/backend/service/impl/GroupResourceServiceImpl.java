@@ -137,9 +137,16 @@ public class GroupResourceServiceImpl implements GroupResourceService {
             return false;
         }
 
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new EntityNotFoundException("User not found"));
+
+        // Admins can access all resources
+        if (user.getRole() != null && user.getRole().getName() == com.sch.backend.entity.Role.RoleType.ROLE_ADMIN) {
+            return true;
+        }
+
         Group group = resource.getGroup();
 
-        // Check if user is in the group
         return groupRepository.isStudentInGroup(group.getId(), userId) ||
                resource.getUploadedBy().getId().equals(userId) ||
                group.getTeacher().getId().equals(userId);

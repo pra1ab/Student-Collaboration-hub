@@ -10,6 +10,7 @@ const NAV_BY_ROLE = {
     { label: 'Resources', to: '/dashboard/resources' },
     { label: 'Tasks', to: '/dashboard/tasks' },
     { label: 'Whiteboard', to: '/dashboard/whiteboard' },
+    { label: 'Video Room', to: '/dashboard/video' },
   ],
   ROLE_TEACHER: [
     { label: 'Teacher Portal', to: '/teacher' },
